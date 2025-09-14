@@ -1,0 +1,48 @@
+docker compose up -d --build freqtrade
+docker compose build feature-api
+docker compose up -d feature-api
+docker compose logs -f feature-api
+docker compose logs --tail=200 freqtrade
+docker compose up -d --force-recreate --no-deps freqtrade
+docker compose restart freqtrade
+- Start the bot via the API (port 8083 → container 8080)
+# health check
+curl -u admin:change-me http://localhost:8083/api/v1/ping
+# start
+curl -u admin:change-me -X POST http://localhost:8083/api/v1/start
+# confirm it’s running and using your strategy
+curl -s -u admin:change-me http://localhost:8083/api/v1/show_config \
+| jq '{state, strategy, timeframe, trading_mode}'
+
+- watch logs for startup errors:
+docker compose logs -f freqtrade
+
+- bring it up
+# stop the python aggregator so it doesn't write
+docker compose stop aggregator
+
+# build the flink images (only needed once / on change)
+docker compose build flink-jm flink-tm flink-sql-submit
+docker compose up -d --build flink-jm flink-tm pyflink-submit
+# start flink + submit the sql job
+docker compose up -d flink-jm flink-tm
+docker compose up flink-sql-submit   # foreground to see SQL client output; Ctrl+C once it shows job running
+
+#### Rebuild & run
+# if you still have the old Python aggregator, stop it so Flink is the only writer
+docker compose stop aggregator && docker compose rm -f aggregator
+
+# rebuild submitter
+docker compose build pyflink-submit
+
+# restart JM/TM (to pick up any jar changes you might have made)
+docker compose up -d --build flink-jm flink-tm
+
+# start submitter
+docker compose up -d --build pyflink-submit
+docker compose up -d pyflink-submit
+
+# partly remove
+docker compose down pyflink-submit flink-tm flink-jm
+docker compose build --no-cache flink-jm flink-tm pyflink-submit
+

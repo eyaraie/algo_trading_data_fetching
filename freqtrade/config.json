@@ -1,0 +1,65 @@
+{
+  "max_open_trades": 10,
+  "stake_currency": "USDT",
+  "stake_amount": "unlimited",
+  "tradable_balance_ratio": 0.5,
+  "timeframe": "5m",
+  "dry_run": true,
+  "dry_run_wallet": 1000,
+  "trading_mode": "futures",
+  "margin_mode": "isolated",
+  "exchange": {
+    "name": "binance",
+    "key": "",
+    "secret": "",
+    "ccxt_config": {
+      "enableRateLimit": true,
+      "options": {
+        "defaultType": "swap"
+      }
+    },
+    "ccxt_async_config": {
+      "enableRateLimit": true
+    },
+
+      "pair_whitelist": [
+
+        "BTC/USDT:USDT"        
+      ]
+,
+    "pair_blacklist": [
+      ".*DOWN/.*",
+      ".*UP/.*",
+      ".*BULL/.*",
+      ".*BEAR/.*"
+    ]
+  },
+  "pairlists": [
+    {
+      "method": "StaticPairList"
+    }
+  ],
+  "entry_pricing": {
+    "price_side": "other",
+    "price_source": "ohlcv",
+    "use_order_book": true
+  },
+  "exit_pricing": {
+    "price_side": "other",
+    "price_source": "ohlcv",
+    "use_order_book": true
+  },
+  "bot_name": "ft-binance-futures-15m-volatile10",
+  "api_server": {
+    "enabled": true,
+    "listen_ip_address": "0.0.0.0",
+    "listen_port": 8080,
+    "username": "admin",
+    "password": "change-me"
+  },
+  "telegram": {
+    "enabled": false,
+    "token": "",
+    "chat_id": ""
+  }
+}

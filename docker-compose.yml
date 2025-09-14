@@ -1,0 +1,122 @@
+services:
+  redpanda:
+    image: redpandadata/redpanda:latest
+    command: >
+      redpanda start
+      --overprovisioned
+      --smp 1
+      --memory 1G
+      --reserve-memory 0M
+      --node-id 0
+      --check=false
+      --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:29092
+      --advertise-kafka-addr internal://redpanda:9092,external://localhost:29092
+    ports:
+      - "29092:29092"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  ingestor:
+    build: ./ingestor
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      TOPIC_OUT: klines-1m
+      PAIRS: "BTC_USDT,ETH_USDT,ADA_USDT"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  aggregator:
+    build: ./aggregator
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      TOPIC_IN: klines-1m
+      TOPIC_OUT: klines-5m-closed
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    restart: unless-stopped
+
+  feature-api:
+    build: ./feature_api
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      TOPIC_IN: klines-5m-closed
+    ports:
+      - "8000:8000"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      aggregator:
+        condition: service_started
+
+  freqtrade:
+     
+    image: freqtradeorg/freqtrade:stable
+    command: ["trade",
+            "--config", "/freqtrade/user_data/config.json",
+            "--strategy", "FeatureMergeStrategy"]
+    volumes:
+      - ./freqtrade:/freqtrade/user_data
+    ports:
+      - "8083:8080"   
+    depends_on:
+      - feature-api
+
+  flink-jm:
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    image: local/flink-kafka:1.19
+    container_name: flink-jm
+    command: jobmanager
+    environment:
+      - JOB_MANAGER_RPC_ADDRESS=flink-jm
+    ports:
+      - "8081:8081"           # Flink Web UI
+    depends_on:
+      redpanda:
+        condition: service_healthy
+  
+
+
+  flink-tm:
+    build:                    # <— build from same Dockerfile (fixes “pull access denied”)
+      context: .
+      dockerfile: Dockerfile.flink
+    image: local/flink-kafka:1.19
+    container_name: flink-tm
+    command: taskmanager
+    environment:
+      - JOB_MANAGER_RPC_ADDRESS=flink-jm
+      - TASK_MANAGER_NUMBER_OF_TASK_SLOTS=2
+    depends_on:
+      - flink-jm
+
+
+  pyflink-submit:
+    build:
+      context: .
+      dockerfile: Dockerfile-pyflink-submit
+    container_name: pyflink-submit
+    environment:
+      - KAFKA_BOOTSTRAP=redpanda:9092
+      - SOURCE_TOPIC=klines-1m
+      - SINK_TOPIC=klines-5m-closed
+      - SRC_TOPIC=klines-1m
+      - SNK_TOPIC=klines-5m-closed
+      - GROUP_ID=flink-agg-5m
+      - PYFLINK_CLIENT_EXECUTABLE=python3
+      - PYTHON=python3
+    depends_on:
+      - flink-jm
+      - flink-tm
+      - redpanda
+    entrypoint: []  
+
+
+    
+    

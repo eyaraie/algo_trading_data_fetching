@@ -1,0 +1,9 @@
+# Dockerfile.flink
+FROM flink:1.19.0-scala_2.12-java11
+
+# Add SQL Kafka connector (fat jar) + JSON format
+RUN set -eux; \
+  curl -fSL -o /opt/flink/lib/flink-sql-connector-kafka-3.2.0-1.19.jar \
+    https://repo.maven.apache.org/maven2/org/apache/flink/flink-sql-connector-kafka/3.2.0-1.19/flink-sql-connector-kafka-3.2.0-1.19.jar; \
+  curl -fSL -o /opt/flink/lib/flink-json-1.19.0.jar \
+    https://repo.maven.apache.org/maven2/org/apache/flink/flink-json/1.19.0/flink-json-1.19.0.jar
